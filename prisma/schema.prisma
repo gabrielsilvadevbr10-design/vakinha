@@ -1,0 +1,70 @@
+// Prisma schema for Amora crowdfunding platform
+// Database: SQLite (file-based, secure local persistence)
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+/// A crowdfunding campaign (e.g., Amora's cancer treatment)
+model Campaign {
+  id          String   @id @default(cuid())
+  slug        String   @unique // URL-safe identifier, e.g. "amora-cancer"
+  title       String
+  beneficiary String   // e.g. "Amora (gata laranja, 4 anos)"
+  story       String   // markdown body
+  goalCents   Int      // target amount in BRL cents (R$ 5.000 = 500000)
+  raisedCents Int      @default(0) // denormalized sum of PAID donations
+  donorCount  Int      @default(0) // denormalized count of PAID donors
+  imageUrl    String?  // primary photo path
+  imageSecondaryUrl String? // secondary photo path
+  pixKey      String   // destination PIX key (merchant account)
+  pixKeyType  String   // CPF | CNPJ | EMAIL | PHONE | RANDOM
+  pixOwnerName String  // name of the PIX account owner
+  city        String?
+  status      String   @default("ACTIVE") // ACTIVE | CLOSED | SUCCESS
+  expiresAt   DateTime?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  donations Donation[]
+
+  @@index([slug])
+}
+
+/// A single donation to a campaign
+model Donation {
+  id            String   @id @default(cuid())
+  campaignId    String
+  campaign      Campaign @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  donorName     String   // sanitized, max 80 chars
+  donorEmail    String?  // optional
+  amountCents   Int      // donated amount in BRL cents
+  message       String?  // optional public message (sanitized, max 200)
+  status        String   @default("PENDING") // PENDING | PAID | EXPIRED | REFUNDED
+  /// Full PIX "BR Code" payload string (EMV format) — generated server-side
+  pixPayload    String
+  /// Internal reference ID used in PIX transaction field (returned by gateway)
+  externalRef   String   @unique
+  /// Whether the donation is anonymous (donorName hidden publicly)
+  anonymous     Boolean  @default(false)
+  createdAt     DateTime @default(now())
+  paidAt        DateTime?
+  expiredAt     DateTime?
+
+  @@index([campaignId, status])
+  @@index([externalRef])
+}
+
+/// Rate limit buckets (simple in-memory style; persisted to survive hot reloads)
+/// Note: for high-traffic production, replace with Redis. This is fine for SQLite.
+model RateLimitBucket {
+  id            String   @id // ip+action
+  tokens        Int
+  windowStart   DateTime
+  lastRequestAt DateTime
+}

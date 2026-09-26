@@ -1,0 +1,33 @@
+🚀 Initializing Z-AI SDK...
+🔎 Searching images: "small kitten sitting looking cute fluffy"
+✅ Got 3 images
+{
+  "success": true,
+  "query": "small kitten sitting looking cute fluffy",
+  "count": 3,
+  "ranked": false,
+  "captioned_count": 0,
+  "results": [
+    {
+      "original_url": "https://z-cdn.chatglm.cn/image-search-mcp/images-ppt/fa5a52b5a015.jpg",
+      "caption": "",
+      "source": "123RF",
+      "original_width": "1300px",
+      "original_height": "865px"
+    },
+    {
+      "original_url": "https://z-cdn.chatglm.cn/image-search-mcp/images-ppt/d0cd9c6afef6.jpg",
+      "caption": "",
+      "source": "Alamy",
+      "original_width": "1300px",
+      "original_height": "957px"
+    },
+    {
+      "original_url": "https://z-cdn.chatglm.cn/image-search-mcp/images-ppt/3fb53e0f137a.jpeg",
+      "caption": "",
+      "source": "Pexels",
+      "original_width": "3968px",
+      "original_height": "5953px"
+    }
+  ]
+}

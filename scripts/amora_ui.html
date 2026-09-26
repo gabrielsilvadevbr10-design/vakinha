@@ -1,0 +1,533 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<title>Amora — Campanha</title>
+<style>
+  /* ===== Reset & base ===== */
+  * { margin: 0; padding: 0; box-sizing: border-box; -webkit-font-smoothing: antialiased; }
+
+  :root {
+    --pink-50:  #fff5f7;
+    --pink-100: #ffe4ea;
+    --pink-200: #ffc9d6;
+    --pink-300: #ffa6bc;
+    --pink-400: #ff7d9f;
+    --pink-500: #f45c83;
+    --pink-600: #d83f6a;
+    --pink-700: #a82a4f;
+    --ink:      #2b1f2a;
+    --ink-soft: #6b5a66;
+    --ink-mute: #9b8c97;
+    --white:    #ffffff;
+    --green:    #25d366;
+    --bg:       #fff8fa;
+  }
+
+  html, body {
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif;
+    background: var(--bg);
+    color: var(--ink);
+    width: 390px;
+    overflow: hidden;
+  }
+
+  /* ===== Mobile frame ===== */
+  .phone {
+    width: 390px;
+    min-height: 844px;
+    background: var(--white);
+    position: relative;
+    padding: 0 0 28px 0;
+  }
+
+  /* ===== Status bar ===== */
+  .status-bar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 14px 24px 6px;
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--ink);
+  }
+  .status-bar .icons {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+  }
+  .status-bar .icons svg { display: block; }
+
+  /* ===== Top app bar ===== */
+  .app-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 8px 20px 14px;
+  }
+  .icon-btn {
+    width: 38px;
+    height: 38px;
+    border-radius: 50%;
+    background: var(--pink-50);
+    border: 1px solid var(--pink-100);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--pink-600);
+  }
+  .app-bar .title {
+    font-size: 15px;
+    font-weight: 700;
+    color: var(--ink);
+    letter-spacing: -0.2px;
+  }
+  .app-bar .title small {
+    display: block;
+    font-size: 11px;
+    font-weight: 500;
+    color: var(--ink-mute);
+    margin-top: 1px;
+  }
+
+  /* ===== Hero photo block ===== */
+  .hero {
+    margin: 0 20px;
+    display: grid;
+    grid-template-columns: 1fr 110px;
+    grid-template-rows: 230px;
+    gap: 12px;
+  }
+  .hero-main {
+    position: relative;
+    border-radius: 26px;
+    overflow: hidden;
+    background: linear-gradient(135deg, var(--pink-100), var(--pink-200));
+    box-shadow: 0 14px 30px -12px rgba(216, 63, 106, 0.35);
+  }
+  .hero-main img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+  }
+  .hero-main .badge {
+    position: absolute;
+    top: 12px;
+    left: 12px;
+    background: rgba(255, 255, 255, 0.92);
+    backdrop-filter: blur(8px);
+    color: var(--pink-700);
+    font-size: 11px;
+    font-weight: 700;
+    padding: 6px 10px;
+    border-radius: 999px;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    box-shadow: 0 4px 10px -3px rgba(0,0,0,0.15);
+  }
+  .hero-main .badge .dot {
+    width: 7px;
+    height: 7px;
+    background: var(--pink-500);
+    border-radius: 50%;
+    animation: pulse 1.6s infinite;
+  }
+  @keyframes pulse {
+    0%, 100% { opacity: 1; transform: scale(1); }
+    50% { opacity: 0.4; transform: scale(1.4); }
+  }
+  .hero-main .photo-count {
+    position: absolute;
+    bottom: 12px;
+    right: 12px;
+    background: rgba(43, 31, 42, 0.65);
+    backdrop-filter: blur(6px);
+    color: white;
+    font-size: 11px;
+    font-weight: 600;
+    padding: 5px 9px;
+    border-radius: 999px;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+  }
+
+  .hero-secondary {
+    position: relative;
+    border-radius: 22px;
+    overflow: hidden;
+    background: linear-gradient(135deg, var(--pink-200), var(--pink-300));
+    box-shadow: 0 10px 22px -10px rgba(216, 63, 106, 0.4);
+  }
+  .hero-secondary img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+  }
+  .hero-secondary .more {
+    position: absolute;
+    inset: 0;
+    background: rgba(43, 31, 42, 0.45);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: white;
+    font-size: 13px;
+    font-weight: 700;
+    flex-direction: column;
+    gap: 2px;
+  }
+  .hero-secondary .more small {
+    font-size: 9px;
+    font-weight: 500;
+    opacity: 0.85;
+  }
+
+  /* ===== Title + body ===== */
+  .title-block {
+    margin: 22px 22px 0;
+  }
+  .title-block h1 {
+    font-size: 21px;
+    line-height: 1.22;
+    font-weight: 800;
+    letter-spacing: -0.55px;
+    color: var(--ink);
+  }
+  .title-block h1 .accent {
+    color: var(--pink-600);
+  }
+  .title-block .meta {
+    margin-top: 8px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 12px;
+    color: var(--ink-mute);
+  }
+  .title-block .meta .chip {
+    background: var(--pink-50);
+    color: var(--pink-700);
+    border: 1px solid var(--pink-100);
+    padding: 3px 9px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 600;
+  }
+
+  .body-text {
+    margin: 14px 22px 0;
+    font-size: 14px;
+    line-height: 1.55;
+    color: var(--ink-soft);
+  }
+  .body-text strong {
+    color: var(--ink);
+    font-weight: 700;
+  }
+
+  /* ===== Progress section ===== */
+  .progress-card {
+    margin: 18px 20px 0;
+    background: linear-gradient(180deg, #fff 0%, var(--pink-50) 100%);
+    border: 1px solid var(--pink-100);
+    border-radius: 22px;
+    padding: 18px 18px 16px;
+    box-shadow: 0 8px 24px -16px rgba(216, 63, 106, 0.25);
+  }
+  .progress-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    margin-bottom: 12px;
+  }
+  .progress-top .raised {
+    font-size: 22px;
+    font-weight: 800;
+    color: var(--pink-600);
+    letter-spacing: -0.4px;
+  }
+  .progress-top .raised small {
+    font-size: 13px;
+    color: var(--ink-mute);
+    font-weight: 600;
+  }
+  .progress-top .goal {
+    font-size: 12px;
+    color: var(--ink-mute);
+    font-weight: 600;
+  }
+  .progress-top .goal strong {
+    color: var(--ink);
+  }
+  .progress-track {
+    width: 100%;
+    height: 12px;
+    background: var(--pink-100);
+    border-radius: 999px;
+    overflow: hidden;
+    position: relative;
+  }
+  .progress-fill {
+    width: 30%;
+    height: 100%;
+    background: linear-gradient(90deg, var(--pink-400), var(--pink-600));
+    border-radius: 999px;
+    position: relative;
+  }
+  .progress-fill::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(180deg, rgba(255,255,255,0.4) 0%, transparent 60%);
+    border-radius: 999px;
+  }
+  .progress-meta {
+    margin-top: 10px;
+    display: flex;
+    justify-content: space-between;
+    font-size: 11px;
+    color: var(--ink-mute);
+    font-weight: 600;
+  }
+  .progress-meta .stat {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+  }
+  .progress-meta .stat strong {
+    color: var(--ink);
+    font-weight: 700;
+  }
+
+  /* ===== CTA section ===== */
+  .cta {
+    margin: 22px 20px 0;
+  }
+  .cta-button {
+    width: 100%;
+    height: 56px;
+    background: linear-gradient(180deg, var(--pink-500), var(--pink-600));
+    border: none;
+    border-radius: 18px;
+    color: white;
+    font-size: 16px;
+    font-weight: 700;
+    letter-spacing: 0.2px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    box-shadow:
+      0 14px 28px -10px rgba(216, 63, 106, 0.55),
+      inset 0 1px 0 rgba(255,255,255,0.25);
+    cursor: pointer;
+  }
+  .cta-button .pix-mark {
+    background: white;
+    color: var(--pink-600);
+    font-weight: 800;
+    font-size: 13px;
+    padding: 4px 8px;
+    border-radius: 8px;
+    letter-spacing: 0.5px;
+  }
+  .cta-min {
+    margin-top: 10px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    font-size: 12px;
+    color: var(--ink-mute);
+    font-weight: 500;
+  }
+  .cta-min .box {
+    background: var(--pink-50);
+    border: 1px dashed var(--pink-200);
+    padding: 5px 12px;
+    border-radius: 10px;
+    color: var(--ink-soft);
+    font-weight: 600;
+  }
+  .cta-min .box strong {
+    color: var(--pink-700);
+    font-weight: 700;
+  }
+
+  /* ===== Share footer ===== */
+  .footer {
+    margin: 22px 22px 0;
+    padding-top: 18px;
+    border-top: 1px solid var(--pink-100);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .footer .label {
+    font-size: 12px;
+    color: var(--ink-mute);
+    font-weight: 600;
+  }
+  .footer .share-row {
+    display: flex;
+    gap: 10px;
+  }
+  .share-btn {
+    width: 38px;
+    height: 38px;
+    border-radius: 50%;
+    background: var(--pink-50);
+    border: 1px solid var(--pink-100);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--pink-600);
+    cursor: pointer;
+    transition: transform 0.15s ease;
+  }
+  .share-btn.whatsapp { background: #e9fcef; border-color: #c7eed7; color: var(--green); }
+  .share-btn.instagram { background: linear-gradient(45deg, #f8d6ce, #ffd5ec); color: var(--pink-600); }
+  .share-btn.facebook { background: #e3edff; border-color: #c9d8ff; color: #1877f2; }
+  .share-btn.link { background: var(--pink-50); border-color: var(--pink-100); color: var(--pink-600); }
+
+  /* ===== Trust row ===== */
+  .trust {
+    margin: 18px 22px 0;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 10.5px;
+    color: var(--ink-mute);
+    font-weight: 500;
+  }
+  .trust svg { flex-shrink: 0; }
+
+  /* Bottom safe area */
+  .home-indicator {
+    width: 134px;
+    height: 5px;
+    background: var(--ink);
+    border-radius: 999px;
+    margin: 18px auto 0;
+    opacity: 0.85;
+  }
+</style>
+</head>
+<body>
+<div class="phone">
+
+  <!-- Status bar -->
+  <div class="status-bar">
+    <span>9:41</span>
+    <div class="icons">
+      <!-- signal -->
+      <svg width="17" height="11" viewBox="0 0 17 11" fill="currentColor"><rect x="0" y="7" width="3" height="4" rx="1"/><rect x="5" y="5" width="3" height="6" rx="1"/><rect x="10" y="2" width="3" height="9" rx="1"/></svg>
+      <!-- wifi -->
+      <svg width="15" height="11" viewBox="0 0 15 11" fill="currentColor"><path d="M7.5 0C4.6 0 1.9 1.1 0 2.9l1.4 1.4C3 2.9 5.2 2 7.5 2s4.5.9 6.1 2.3L15 2.9C13.1 1.1 10.4 0 7.5 0zm0 4.1c-1.9 0-3.6.7-4.9 1.8l1.4 1.4C5 6.5 6.2 6 7.5 6s2.5.5 3.5 1.3l1.4-1.4C11.1 4.8 9.4 4.1 7.5 4.1zm0 4.1c-1 0-1.8.4-2.5 1l2.5 2.5L10 9.2c-.7-.6-1.5-1-2.5-1z"/></svg>
+      <!-- battery -->
+      <svg width="26" height="12" viewBox="0 0 26 12" fill="none"><rect x="0.5" y="0.5" width="22" height="11" rx="3" stroke="currentColor" opacity="0.4"/><rect x="2" y="2" width="19" height="8" rx="2" fill="currentColor"/><rect x="23" y="4" width="2" height="4" rx="1" fill="currentColor" opacity="0.4"/></svg>
+    </div>
+  </div>
+
+  <!-- App bar -->
+  <div class="app-bar">
+    <button class="icon-btn" aria-label="Voltar">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
+    </button>
+    <div class="title">Campanha Amora <small>Vacinada · Gatos de SP</small></div>
+    <button class="icon-btn" aria-label="Favoritar">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M12 21s-7-4.5-9.5-9C0.5 8 3 4 6.5 4c2 0 3.5 1 5.5 3 2-2 3.5-3 5.5-3 3.5 0 6 4 4 8-2.5 4.5-9.5 9-9.5 9z"/></svg>
+    </button>
+  </div>
+
+  <!-- Hero -->
+  <div class="hero">
+    <div class="hero-main">
+      <img src="../assets/amora_main.jpeg" alt="Amora, gata laranja" />
+      <span class="badge"><span class="dot"></span>AO VIVO · Meta 30%</span>
+      <span class="photo-count">
+        <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="M21 15l-5-5L5 21"/></svg>
+        1/8
+      </span>
+    </div>
+    <div class="hero-secondary">
+      <img src="../assets/amora_secondary.jpeg" alt="Foto secundária Amora" />
+      <div class="more">+7<small>fotos</small></div>
+    </div>
+  </div>
+
+  <!-- Title -->
+  <div class="title-block">
+    <h1>Ajude a <span class="accent">Amora</span> a Vencer o Câncer</h1>
+    <div class="meta">
+      <span class="chip">🐈 Gata · 4 anos</span>
+      <span>·</span>
+      <span>São Paulo, SP</span>
+    </div>
+  </div>
+
+  <!-- Body -->
+  <p class="body-text">
+    <strong>Amora tem câncer e precisa de tratamento.</strong> Cada ajuda conta para a cirurgia, quimioterapia e exames que vão devolver o conforto e o brilho no olhar dela.
+  </p>
+
+  <!-- Progress card -->
+  <div class="progress-card">
+    <div class="progress-top">
+      <div class="raised">R$ 1.500 <small>/ arrecadado</small></div>
+      <div class="goal">Meta: <strong>R$ 5.000</strong></div>
+    </div>
+    <div class="progress-track">
+      <div class="progress-fill"></div>
+    </div>
+    <div class="progress-meta">
+      <span class="stat">👥 <strong>187</strong> doadores</span>
+      <span class="stat">⏳ <strong>23</strong> dias restantes</span>
+      <span class="stat"><strong>30%</strong> concluído</span>
+    </div>
+  </div>
+
+  <!-- CTA -->
+  <div class="cta">
+    <button class="cta-button">
+      <span class="pix-mark">PIX</span>
+      Doar via PIX
+    </button>
+    <div class="cta-min">
+      <div class="box">Valor mínimo: <strong>R$ 1,00</strong></div>
+    </div>
+  </div>
+
+  <!-- Trust -->
+  <div class="trust">
+    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2l8 4v6c0 5-3.5 8-8 10-4.5-2-8-5-8-10V6l8-4z"/><polyline points="9 12 11 14 15 10"/></svg>
+    Campanha verificada por platforma · Saque transparente para a ONG Parceira
+  </div>
+
+  <!-- Share footer -->
+  <div class="footer">
+    <span class="label">Compartilhe para ajudar:</span>
+    <div class="share-row">
+      <button class="share-btn whatsapp" aria-label="WhatsApp">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M17.5 14.4c-.3-.2-1.7-.8-2-.9-.3-.1-.5-.1-.7.2-.2.3-.7.9-.9 1.1-.2.2-.3.2-.6.1-.3-.2-1.3-.5-2.4-1.5-.9-.8-1.5-1.8-1.7-2.1-.2-.3 0-.5.1-.6.1-.1.3-.3.4-.5.1-.2.2-.3.3-.5.1-.2 0-.4 0-.5-.1-.1-.1-.7-.8-.9-1.1-.2-.3-.4-.3-.6-.3h-.5c-.2 0-.5.2-.7.4-.3.3-.9.9-.9 2.1s.9 2.5 1 2.6c.1.2 1.8 2.8 4.3 3.9.6.3 1.1.4 1.4.6.6.2 1.1.2 1.6.1.5-.1 1.7-.7 1.9-1.4.2-.6.2-1.2.2-1.3-.1-.2-.3-.3-.6-.4zM12 2C6.5 2 2 6.5 2 12c0 1.8.5 3.4 1.3 4.9L2 22l5.2-1.3c1.4.8 3.1 1.3 4.8 1.3 5.5 0 10-4.5 10-10S17.5 2 12 2zm0 18.3c-1.5 0-3-.4-4.3-1.2l-.3-.2-3.1.8.8-3-.2-.3c-.8-1.4-1.3-3-1.3-4.6 0-4.6 3.7-8.3 8.3-8.3s8.3 3.7 8.3 8.3-3.7 8.3-8.3 8.3z"/></svg>
+      </button>
+      <button class="share-btn instagram" aria-label="Instagram">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="2" width="20" height="20" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r="1" fill="currentColor"/></svg>
+      </button>
+      <button class="share-btn facebook" aria-label="Facebook">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M22 12c0-5.5-4.5-10-10-10S2 6.5 2 12c0 5 3.7 9.1 8.4 9.9v-7H7.9V12h2.5V9.8c0-2.5 1.5-3.8 3.7-3.8 1.1 0 2.2.2 2.2.2v2.5h-1.2c-1.2 0-1.6.8-1.6 1.6V12h2.7l-.4 2.9h-2.3v7c4.7-.8 8.5-4.9 8.5-9.9z"/></svg>
+      </button>
+      <button class="share-btn link" aria-label="Copiar link">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.5 1.5"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.5-1.5"/></svg>
+      </button>
+    </div>
+  </div>
+
+  <div class="home-indicator"></div>
+</div>
+</body>
+</html>

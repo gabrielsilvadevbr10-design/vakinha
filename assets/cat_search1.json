@@ -1,0 +1,33 @@
+🚀 Initializing Z-AI SDK...
+🔎 Searching images: "cute orange tabby cat portrait close up looking at camera"
+✅ Got 3 images
+{
+  "success": true,
+  "query": "cute orange tabby cat portrait close up looking at camera",
+  "count": 3,
+  "ranked": false,
+  "captioned_count": 0,
+  "results": [
+    {
+      "original_url": "https://z-cdn.chatglm.cn/image-search-mcp/images-ppt/d1c47edbecd6.jpeg",
+      "caption": "",
+      "source": "Pexels",
+      "original_width": "3264px",
+      "original_height": "4928px"
+    },
+    {
+      "original_url": "https://z-cdn.chatglm.cn/image-search-mcp/images-ppt/b639525039d1.jpg",
+      "caption": "",
+      "source": "Shutterstock",
+      "original_width": "1256px",
+      "original_height": "1600px"
+    },
+    {
+      "original_url": "https://z-cdn.chatglm.cn/image-search-mcp/images-ppt/6715aeac593a.jpeg",
+      "caption": "",
+      "source": "Pexels",
+      "original_width": "4000px",
+      "original_height": "6000px"
+    }
+  ]
+}
