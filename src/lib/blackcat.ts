@@ -1,6 +1,18 @@
 import QRCode from "qrcode";
 
-const BLACKCAT_BASE_URL = process.env.BLACKCAT_BASE_URL ?? "https://api.blackcatpay.com.br/api";
+/**
+ * URL base da API Blackcat.
+ *
+ * ⚠️ A variável de ambiente BLACKCAT_BASE_URL NUNCA deve estar vazia: se estiver
+ * definida como string vazia ("") ou apenas com espaços, o template literal
+ * `${BASE}/sales/create-sale` produz "/sales/create-sale" → fetch falha com
+ * "Failed to parse URL". Por isso normalizamos aqui e fazemos fallback para o
+ * endpoint oficial da Blackcat Pay.
+ */
+const RAW_BASE = (process.env.BLACKCAT_BASE_URL ?? "").trim();
+const BLACKCAT_BASE_URL =
+  RAW_BASE.replace(/\/+$/, "") || "https://api.blackcatpay.com.br/api";
+
 const TIMEOUT_MS = Number(process.env.BLACKCAT_TIMEOUT_MS ?? 20000);
 
 export interface CreatePixChargeInput {
@@ -134,6 +146,7 @@ export async function createPixCharge(
         "Content-Type": "application/json",
         Accept: "application/json",
         "X-API-Key": apiKey,
+        Authorization: `Bearer ${apiKey}`,
       },
       body: JSON.stringify(body),
       signal: controller.signal,

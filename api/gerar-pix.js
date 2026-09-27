@@ -26,7 +26,8 @@
 
 const QRCode = require("qrcode");
 
-const BASE_URL = process.env.BLACKCAT_BASE_URL || "https://api.blackcatpay.com.br/api";
+const RAW_BASE = (process.env.BLACKCAT_BASE_URL || "").trim();
+const BASE_URL = RAW_BASE.replace(/\/+$/, "") || "https://api.blackcatpay.com.br/api";
 const TIMEOUT_MS = Number(process.env.BLACKCAT_TIMEOUT_MS || 20000);
 
 /**
@@ -122,6 +123,7 @@ async function handle(req, res) {
         "Content-Type": "application/json",
         Accept: "application/json",
         "X-API-Key": apiKey,
+        Authorization: `Bearer ${apiKey}`,
       },
       body: JSON.stringify(payload),
       signal: controller.signal,
