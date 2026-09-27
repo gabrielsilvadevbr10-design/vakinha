@@ -26,8 +26,7 @@
 
 const QRCode = require("qrcode");
 
-const RAW_BASE = (process.env.BLACKCAT_BASE_URL || "").trim();
-const BASE_URL = RAW_BASE.replace(/\/+$/, "") || "https://api.blackcatpay.com.br/api";
+const BASE_URL = "https://api.blackcatpay.com.br/api";
 const TIMEOUT_MS = Number(process.env.BLACKCAT_TIMEOUT_MS || 20000);
 
 /**
@@ -128,9 +127,10 @@ async function handle(req, res) {
       body: JSON.stringify(payload),
       signal: controller.signal,
     });
-  } catch (err) {
+   } catch (err) {
     const reason = err instanceof Error ? err.message : "erro de rede";
-    return res.status(502).json({ error: `Falha ao contatar o gateway Blackcat (${reason}).` });
+    console.error("[blackcat] Falha no fetch para /sales/create-sale:", err);
+    return res.status(200).json({ error: `Falha ao contatar o gateway Blackcat (${reason}).` });
   } finally {
     clearTimeout(timer);
   }

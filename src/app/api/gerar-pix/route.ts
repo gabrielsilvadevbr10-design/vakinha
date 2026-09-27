@@ -64,9 +64,9 @@ export async function POST(req: Request) {
       { status: 201 },
     );
   } catch (err) {
-    if (err instanceof BlackcatError) {
-      return NextResponse.json({ error: err.message }, { status: err.status });
-    }
-    return NextResponse.json({ error: "Erro ao gerar o PIX" }, { status: 500 });
+    console.error("[gerar-pix] Erro ao gerar cobrança PIX:", err);
+    const message =
+      err instanceof Error ? err.message : String(err);
+    return NextResponse.json({ error: message }, { status: 200 });
   }
 }
