@@ -1,39 +1,66 @@
 import "server-only";
-import { db } from "@/lib/db";
 import { buildPixPayload, type PixKeyType } from "@/lib/pix";
 import { randomUUID } from "crypto";
 
 /**
- * The "Amora" campaign seed — written once on first API call.
- * In production, you'd seed this once at deploy time, or via admin panel.
+ * Camada de dados estática — SEM banco de dados.
+ *
+ * A campanha é um objeto fixo no código. As doações ficam em um Map na memória
+ * do processo, o que basta para o fluxo de PIX funcionar em um servidor único.
+ *
+ * ⚠️ Limitações do armazenamento em memória (importante para deploy):
+ *   - A lista reinicia a cada cold start / restart da instância na Vercel.
+ *   - Não é compartilhada entre réplicas: duas instâncias não enxergam as
+ *     doações uma da outra.
+ *   - O polling de status em /api/donations/:id pode voltar 404 se a instância
+ *     foi reiniciada entre "Gerar PIX" e a consulta.
+ *
+ * Para produção com múltiplas instâncias, troque os Maps abaixo por um
+ * armazenamento externo (Vercel KV/Redis, Postgres, etc.) mantendo as mesmas
+ * assinaturas de função.
  */
-const AMORA_SEED = {
+
+export interface CampaignStatic {
+  id: string;
+  slug: string;
+  title: string;
+  beneficiary: string;
+  story: string;
+  goalCents: number;
+  raisedCents: number;
+  donorCount: number;
+  imageUrl: string | null;
+  imageSecondaryUrl: string | null;
+  pixKey: string;
+  pixKeyType: PixKeyType;
+  pixOwnerName: string;
+  city: string;
+  status: string;
+  /** Data de encerramento da campanha (ISO). null = sem prazo. */
+  expiresAt: string | null;
+}
+
+/** Campanha "Amora" — valores fixos, editáveis diretamente aqui. */
+export const AMORA_CAMPAIGN: CampaignStatic = {
+  id: "amora-cancer",
   slug: "amora-cancer",
   title: "Ajude a Amora a Vencer o Câncer",
   beneficiary: "Amora — gata laranja, 4 anos — São Paulo/SP",
   story:
     "Amora tem câncer e precisa de tratamento. Cada ajuda conta para a cirurgia, quimioterapia e exames que vão devolver o conforto e o brilho no olhar dela.",
-  goalCents: 250_000, // R$ 2.500,00
-  raisedCents: 17_500, // R$ 175,00 (7% da meta)
+  goalCents: 240_000, // R$ 2.400,00
+  raisedCents: 40_200, // R$ 402,00
   donorCount: 187,
   imageUrl: "/amora_main.jpeg",
   imageSecondaryUrl: "/amora_secondary.jpeg",
-  // Demo PIX key (sandbox). Replace with real merchant key for production.
+  // Chave PIX de destino (fallback quando o gateway Blackcat não responde).
   pixKey: "amora@ongparceira.org.br",
-  pixKeyType: "EMAIL" as PixKeyType,
+  pixKeyType: "EMAIL",
   pixOwnerName: "ONG Parceira Amora",
   city: "Sao Paulo",
   status: "ACTIVE",
+  expiresAt: null,
 };
-
-export async function ensureCampaignSeeded() {
-  let campaign = await db.campaign.findUnique({ where: { slug: AMORA_SEED.slug } });
-  if (!campaign) {
-    campaign = await db.campaign.create({ data: AMORA_SEED });
-    console.log("[seed] Created Amora campaign:", campaign.id);
-  }
-  return campaign;
-}
 
 export interface CampaignPublicDTO {
   id: string;
@@ -52,30 +79,71 @@ export interface CampaignPublicDTO {
   daysRemaining: number | null;
 }
 
-export async function getCampaignPublic(slug = AMORA_SEED.slug): Promise<CampaignPublicDTO | null> {
-  const c = await ensureCampaignSeeded();
-  const goalCents = c.goalCents || 1;
-  const progressPct = Math.min(100, Math.round((c.raisedCents / goalCents) * 100));
+/** Mantido por compatibilidade: a campanha agora é estática, nada é criado. */
+export async function ensureCampaignSeeded(): Promise<CampaignStatic> {
+  return AMORA_CAMPAIGN;
+}
+
+export async function getCampaignPublic(
+  slug = AMORA_CAMPAIGN.slug,
+): Promise<CampaignPublicDTO | null> {
+  if (slug !== AMORA_CAMPAIGN.slug) return null;
+
+  const goalCents = AMORA_CAMPAIGN.goalCents || 1;
+  const progressPct = Math.min(
+    100,
+    Math.round((AMORA_CAMPAIGN.raisedCents / goalCents) * 100),
+  );
+
   let daysRemaining: number | null = null;
-  if (c.expiresAt) {
-    daysRemaining = Math.max(0, Math.ceil((c.expiresAt.getTime() - Date.now()) / 86_400_000));
+  if (AMORA_CAMPAIGN.expiresAt) {
+    const end = new Date(AMORA_CAMPAIGN.expiresAt).getTime();
+    daysRemaining = Math.max(0, Math.ceil((end - Date.now()) / 86_400_000));
   }
+
   return {
-    id: c.id,
-    slug: c.slug,
-    title: c.title,
-    beneficiary: c.beneficiary,
-    story: c.story,
-    goalCents: c.goalCents,
-    raisedCents: c.raisedCents,
-    donorCount: c.donorCount,
-    imageUrl: c.imageUrl,
-    imageSecondaryUrl: c.imageSecondaryUrl,
-    city: c.city,
-    status: c.status,
+    id: AMORA_CAMPAIGN.id,
+    slug: AMORA_CAMPAIGN.slug,
+    title: AMORA_CAMPAIGN.title,
+    beneficiary: AMORA_CAMPAIGN.beneficiary,
+    story: AMORA_CAMPAIGN.story,
+    goalCents: AMORA_CAMPAIGN.goalCents,
+    raisedCents: AMORA_CAMPAIGN.raisedCents,
+    donorCount: AMORA_CAMPAIGN.donorCount,
+    imageUrl: AMORA_CAMPAIGN.imageUrl,
+    imageSecondaryUrl: AMORA_CAMPAIGN.imageSecondaryUrl,
+    city: AMORA_CAMPAIGN.city,
+    status: AMORA_CAMPAIGN.status,
     progressPct,
     daysRemaining,
   };
+}
+
+// ---------------------------------------------------------------------------
+// Doações — store em memória
+// ---------------------------------------------------------------------------
+
+export interface DonationRecord {
+  id: string;
+  campaignId: string;
+  donorName: string;
+  amountCents: number;
+  message: string | null;
+  status: string; // PENDING | PAID | EXPIRED
+  pixPayload: string;
+  externalRef: string;
+  anonymous: boolean;
+  createdAt: string; // ISO
+  paidAt: string | null;
+}
+
+// Sobrevive ao hot reload do Next.js em desenvolvimento.
+const globalStore = globalThis as unknown as { __amoraDonations?: Map<string, DonationRecord> };
+const DONATIONS: Map<string, DonationRecord> = (globalStore.__amoraDonations ??= new Map());
+
+/** Zera as doações. Usado por testes; não é exposto em rota. */
+export function __resetDonations() {
+  DONATIONS.clear();
 }
 
 export interface CreateDonationResult {
@@ -93,34 +161,35 @@ export async function createDonation(input: {
   message?: string;
   anonymous?: boolean;
 }): Promise<CreateDonationResult> {
-  const campaign = await db.campaign.findUnique({ where: { id: input.campaignId } });
-  if (!campaign) throw new Error("Campanha não encontrada");
-  if (campaign.status !== "ACTIVE") throw new Error("Campanha não está ativa");
+  if (input.campaignId !== AMORA_CAMPAIGN.id) throw new Error("Campanha não encontrada");
+  if (AMORA_CAMPAIGN.status !== "ACTIVE") throw new Error("Campanha não está ativa");
 
   const externalRef = randomUUID().replace(/-/g, "").slice(0, 25).toUpperCase();
 
   const pixPayload = buildPixPayload({
-    pixKey: campaign.pixKey,
-    pixKeyType: campaign.pixKeyType as PixKeyType,
-    merchantName: campaign.pixOwnerName,
-    merchantCity: campaign.city ?? "Sao Paulo",
+    pixKey: AMORA_CAMPAIGN.pixKey,
+    pixKeyType: AMORA_CAMPAIGN.pixKeyType,
+    merchantName: AMORA_CAMPAIGN.pixOwnerName,
+    merchantCity: AMORA_CAMPAIGN.city,
     amountBRL: input.amountBRL,
     externalRef,
   });
 
-  const donation = await db.donation.create({
-    data: {
-      campaignId: campaign.id,
-      donorName: input.donorName.slice(0, 80),
-      donorEmail: input.donorEmail?.slice(0, 120) || null,
-      amountCents: Math.round(input.amountBRL * 100),
-      message: input.message?.slice(0, 200) || null,
-      status: "PENDING",
-      pixPayload,
-      externalRef,
-      anonymous: input.anonymous ?? false,
-    },
-  });
+  const donation: DonationRecord = {
+    id: randomUUID(),
+    campaignId: AMORA_CAMPAIGN.id,
+    donorName: input.donorName.slice(0, 80),
+    amountCents: Math.round(input.amountBRL * 100),
+    message: input.message?.slice(0, 200) || null,
+    status: "PENDING",
+    pixPayload,
+    externalRef,
+    anonymous: input.anonymous ?? false,
+    createdAt: new Date().toISOString(),
+    paidAt: null,
+  };
+
+  DONATIONS.set(donation.id, donation);
 
   return {
     donationId: donation.id,
@@ -145,7 +214,7 @@ export interface DonationPublicDTO {
 }
 
 export async function getDonation(id: string): Promise<DonationPublicDTO | null> {
-  const d = await db.donation.findUnique({ where: { id } });
+  const d = DONATIONS.get(id);
   if (!d) return null;
   return {
     id: d.id,
@@ -156,52 +225,46 @@ export async function getDonation(id: string): Promise<DonationPublicDTO | null>
     message: d.message,
     pixPayload: d.pixPayload,
     externalRef: d.externalRef,
-    createdAt: d.createdAt.toISOString(),
-    paidAt: d.paidAt ? d.paidAt.toISOString() : null,
+    createdAt: d.createdAt,
+    paidAt: d.paidAt,
     campaignId: d.campaignId,
   };
 }
 
 /**
- * Mark a donation as PAID. Called either by:
- *  - the simulated confirm endpoint (during demo)
- *  - the webhook /api/webhook/pix (real gateway in production)
+ * Marca uma doação como PAID. Chamado por:
+ *  - /api/donations/:id/confirm (simulação de demo)
+ *  - /api/webhook/pix (gateway real)
  *
- * Idempotent: re-confirming a PAID donation is a no-op.
+ * Idempotente: re-confirmar uma doação já PAID não faz nada.
  */
 export async function confirmDonation(donationId: string): Promise<{ status: string }> {
-  const d = await db.donation.findUnique({ where: { id: donationId } });
+  const d = DONATIONS.get(donationId);
   if (!d) throw new Error("Doação não encontrada");
 
   if (d.status === "PAID") return { status: "PAID" };
   if (d.status === "EXPIRED") throw new Error("Doação expirada");
 
-  await db.donation.update({
-    where: { id: donationId },
-    data: { status: "PAID", paidAt: new Date() },
-  });
-
-  // Update campaign denormalized fields atomically
-  await db.campaign.update({
-    where: { id: d.campaignId },
-    data: {
-      raisedCents: { increment: d.amountCents },
-      donorCount: { increment: 1 },
-    },
-  });
+  d.status = "PAID";
+  d.paidAt = new Date().toISOString();
 
   return { status: "PAID" };
 }
 
 /**
- * Expire stale PENDING donations older than threshold.
- * PIX QR codes are typically valid for ~30 minutes in static mode,
- * but we expire the *payment intent* so the donor has to start fresh.
+ * Expira doações PENDING mais antigas que o limite.
+ * QR PIX dinâmico costuma valer ~30 minutos.
  */
-export async function expireStaleDonations(maxAgeMin = 30) {
-  const cutoff = new Date(Date.now() - maxAgeMin * 60_000);
-  await db.donation.updateMany({
-    where: { status: "PENDING", createdAt: { lt: cutoff } },
-    data: { status: "EXPIRED", expiredAt: new Date() },
-  });
+export async function expireStaleDonations(maxAgeMin = 30): Promise<number> {
+  const cutoff = Date.now() - maxAgeMin * 60_000;
+  let expired = 0;
+
+  for (const d of DONATIONS.values()) {
+    if (d.status === "PENDING" && new Date(d.createdAt).getTime() < cutoff) {
+      d.status = "EXPIRED";
+      expired += 1;
+    }
+  }
+
+  return expired;
 }

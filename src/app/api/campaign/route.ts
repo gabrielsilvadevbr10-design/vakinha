@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { getCampaignPublic, ensureCampaignSeeded } from "@/lib/campaign";
+import { getCampaignPublic } from "@/lib/campaign";
 import { getClientIP, checkRateLimit } from "@/lib/rateLimit";
 
 export const runtime = "nodejs";
@@ -14,8 +14,6 @@ export async function GET(req: Request) {
       { status: 429 },
     );
   }
-
-  await ensureCampaignSeeded();
 
   const url = new URL(req.url);
   const slug = url.searchParams.get("slug") ?? "amora-cancer";
