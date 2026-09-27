@@ -92,6 +92,7 @@ export default function Home() {
   const [creating, setCreating] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const [blackcat, setBlackcat] = useState<BlackcatPixDTO | null>(null);
+  const [fallbackQrUrl, setFallbackQrUrl] = useState<string | null>(null);
 
   // Load campaign on mount
   const loadCampaign = useCallback(async () => {
@@ -183,6 +184,21 @@ export default function Home() {
         return;
       }
       setDonation(data as DonationResultDTO);
+      
+      try {
+        const QRCode = (await import("qrcode")).default;
+        const url = await QRCode.toDataURL(data.pixPayload, {
+          margin: 1,
+          width: 320,
+          color: { dark: "#2b1f2a", light: "#ffffff" },
+          errorCorrectionLevel: "M",
+        });
+        setFallbackQrUrl(url);
+      } catch (qrErr) {
+        console.error("[gerar-pix] Falha ao gerar QR local:", qrErr);
+        setFallbackQrUrl(null);
+      }
+      
       setDonationStatus(null);
       setBlackcat(null);
       setView("pix");
@@ -258,6 +274,7 @@ export default function Home() {
     setDonation(null);
     setDonationStatus(null);
     setBlackcat(null);
+    setFallbackQrUrl(null);
     setAmount(25);
     setMessage("");
     setView("campaign");
@@ -362,14 +379,15 @@ export default function Home() {
               exit={{ opacity: 0, y: -8 }}
               transition={{ duration: 0.25 }}
             >
-              <PixView
-                donation={donation}
-                status={donationStatus?.status ?? "PENDING"}
-                blackcat={blackcat}
-                onCopy={handleCopyPix}
-                onSimulate={handleSimulateConfirm}
-                confirming={confirming}
-              />
+               <PixView
+                 donation={donation}
+                 status={donationStatus?.status ?? "PENDING"}
+                 blackcat={blackcat}
+                 fallbackQr={fallbackQrUrl}
+                 onCopy={handleCopyPix}
+                 onSimulate={handleSimulateConfirm}
+                 confirming={confirming}
+               />
             </motion.div>
           )}
           {view === "success" && donation && (
@@ -715,6 +733,7 @@ function PixView({
   donation,
   status,
   blackcat,
+  fallbackQr,
   onCopy,
   onSimulate,
   confirming,
@@ -722,37 +741,17 @@ function PixView({
   donation: DonationResultDTO;
   status: string;
   blackcat: BlackcatPixDTO | null;
+  fallbackQr: string | null;
   onCopy: () => void;
   onSimulate: () => void;
   confirming: boolean;
 }) {
   const [copied, setCopied] = useState(false);
-  const [localQr, setLocalQr] = useState<string | null>(null);
 
   // Quando o Blackcat devolve a cobrança, usamos a imagem do gateway.
-  // Sem ele, geramos o QR localmente a partir do BR Code estático.
+  // Sem ele, usamos o QR Code gerado localmente no momento da criação da doação.
   const pixCopiaECola = blackcat?.pixCopiaECola ?? donation.pixPayload;
-  const qrDataUrl = blackcat?.qrCodeDataUrl ?? localQr;
-
-  useEffect(() => {
-    if (blackcat?.qrCodeDataUrl) return;
-    let cancelled = false;
-    (async () => {
-      try {
-        const QRCode = (await import("qrcode")).default;
-        const url = await QRCode.toDataURL(pixCopiaECola, {
-          margin: 1,
-          width: 320,
-          color: { dark: "#2b1f2a", light: "#ffffff" },
-          errorCorrectionLevel: "M",
-        });
-        if (!cancelled) setLocalQr(url);
-      } catch (err) {
-        console.error("QR render error", err);
-      }
-    })();
-    return () => { cancelled = true; };
-  }, [blackcat?.qrCodeDataUrl, pixCopiaECola]);
+  const qrDataUrl = blackcat?.qrCodeDataUrl ?? fallbackQr;
 
   const handleCopy = () => {
     onCopy();

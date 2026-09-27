@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { createPixCharge, BlackcatError } from "@/lib/blackcat";
+import { createPixCharge } from "@/lib/blackcat";
 import { getClientIP, checkRateLimit } from "@/lib/rateLimit";
 
 export const runtime = "nodejs";
