@@ -1,9 +1,6 @@
 // ============================================================
 //  ROUTE - GERAÇÃO DE PIX (KoalaPay) — Next.js App Router
 //  Arquivo: src/app/api/gerar-pix/route.ts
-//
-//  ⚠️ SUBSTITUIR o arquivo atual que está nesse mesmo caminho.
-//  ⚠️ NÃO colocar em /api/gerar-pix.js (pasta raiz) — ali não funciona!
 // ============================================================
 
 import { NextRequest, NextResponse } from "next/server";
@@ -12,45 +9,46 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 export async function POST(req: NextRequest) {
-  // 1) Só aceita POST (já garantido pelo nome da função, mas mantemos segurança)
   try {
     const body = await req.json();
 
-    // 2) Pega os dados que vieram do front
+    // 1) Pega os dados que vieram do front
     const {
-      amount,        // valor em REAIS (ex: 25 ou 25.00)
-      donorName,     // nome do doador
-      name,          // fallback caso o front use "name"
+      amount,
+      amountBRL,
+      donorName,
+      name,
       email,
       cpf,
       phone,
       metadata,
       postbackUrl,
+      donationId,
     } = body || {};
 
-    // 3) Validações
+    // 2) Validações
     const finalName = (donorName || name || "").toString().trim();
     if (!finalName) {
       return NextResponse.json({ error: "Informe seu nome." }, { status: 422 });
     }
 
-    const amountBRL = Number(amount);
-    if (!Number.isFinite(amountBRL) || amountBRL < 1) {
+    const amountBRLValue = Number(amount ?? amountBRL);
+    if (!Number.isFinite(amountBRLValue) || amountBRLValue < 1) {
       return NextResponse.json(
         { error: "Valor mínimo da doação: R$ 1,00" },
         { status: 422 }
       );
     }
-    if (amountBRL > 50000) {
+    if (amountBRLValue > 50000) {
       return NextResponse.json(
         { error: "Valor máximo por doação: R$ 50.000,00" },
         { status: 422 }
       );
     }
 
-    const amountInCents = Math.round(amountBRL * 100);
+    const amountInCents = Math.round(amountBRLValue * 100);
 
-    // 4) Credenciais
+    // 3) Credenciais
     const PUBLIC_KEY = process.env.KOALAPAY_PUBLIC_KEY;
     const SECRET_KEY = process.env.KOALAPAY_SECRET_KEY;
 
@@ -62,10 +60,16 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    // 5) Basic Auth = Base64(PUBLIC_KEY:SECRET_KEY)
+    // 4) Basic Auth = Base64(PUBLIC_KEY:SECRET_KEY)
     const auth = Buffer.from(`${PUBLIC_KEY}:${SECRET_KEY}`).toString("base64");
 
-    // 6) Payload exato que a doc do KoalaPay exige
+    // 5) URL do webhook
+    const webhookUrl =
+      postbackUrl ||
+      process.env.KOALAPAY_WEBHOOK_URL ||
+      "https://vakinha-luna-three.vercel.app/api/webhook";
+
+    // 6) Payload que a doc do KoalaPay exige
     const payload: any = {
       payment_method: "pix",
       amount: amountInCents,
@@ -88,11 +92,15 @@ export async function POST(req: NextRequest) {
         },
       ],
       pix: { expires_in_days: 1 },
-      metadata: metadata ? { campaign: "amora", note: String(metadata) } : { campaign: "amora" },
+      postback_url: webhookUrl,
+      metadata: {
+        campaign: "amora",
+        donationId: donationId || "",
+        note: metadata ? String(metadata) : "",
+      },
     };
-    if (postbackUrl) payload.postback_url = String(postbackUrl);
 
-    // 7) Chama o endpoint oficial
+    // 7) Chama o endpoint oficial do KoalaPay
     const koalaRes = await fetch(
       "https://app.koalapag.com/api/v1/payment-transaction/create",
       {
@@ -118,10 +126,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: msg }, { status: koalaRes.status || 400 });
     }
 
-    // 9) Sucesso — devolve pro front o que ele precisa
-    // Mantém a MESMA estrutura de resposta que o front já esperava do Blackcat,
-    // para não precisar mexer no front-end:
-    //   { qrCodeDataUrl, pixCopiaECola, transactionId, status, invoiceUrl, amountBRL, donorName }
+    // 9) Sucesso
     const pix = data.data?.pix || {};
     const pixCopiaECola = pix.qr_code || null;
 
@@ -133,10 +138,9 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    // Gera QR Code como Data URL (igual ao Blackcat fazia)
+    // 10) Gera QR Code como Data URL
     let qrCodeDataUrl: string | null = null;
     try {
-      // Tenta usar o pacote qrcode se estiver instalado
       const QRCode = (await import("qrcode")).default;
       qrCodeDataUrl = await QRCode.toDataURL(pixCopiaECola, {
         margin: 1,
@@ -145,9 +149,7 @@ export async function POST(req: NextRequest) {
         color: { dark: "#2b1f2a", light: "#ffffff" },
       });
     } catch {
-      // Se o pacote qrcode não estiver instalado, retorna null
-      // e o front gera o QR Code a partir do pixCopiaECola
-      console.warn("[koalapay] Pacote 'qrcode' não instalado — front deve gerar o QR Code.");
+      console.warn("[koalapay] Pacote 'qrcode' não instalado — front deve gerar QR Code.");
     }
 
     return NextResponse.json(
@@ -157,7 +159,7 @@ export async function POST(req: NextRequest) {
         transactionId: data.data?.id || "",
         status: data.data?.status || "PENDING",
         invoiceUrl: pix.url || null,
-        amountBRL,
+        amountBRL: amountBRLValue,
         donorName: finalName,
       },
       { status: 201 }
@@ -171,7 +173,6 @@ export async function POST(req: NextRequest) {
   }
 }
 
-// Rejeita GET para evitar curiosos
 export async function GET() {
   return NextResponse.json(
     { error: "Método não permitido. Use POST." },
