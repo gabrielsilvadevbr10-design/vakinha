@@ -1,59 +1,132 @@
+// ============================================================
+//  WEBHOOK - KoalaPay → atualiza a vaquinha quando Pix é pago
+//  Arquivo: src/app/api/webhook/route.ts
+// ============================================================
+
 import { NextResponse } from "next/server";
 import { confirmDonation } from "@/lib/campaign";
 
 export const runtime = "nodejs";
-
-/**
- * POST /api/webhook/pix — Receiver for real PIX gateway webhooks.
- *
- * Production checklist:
- *   - Verify signature header (e.g., X-Signature for Mercado Pago, etc.)
- *   - Match `externalRef` back to a Donation.externalRef
- *   - Only mark PAID if the gateway status is "approved"/"PAID"
- *   - Be idempotent (gateway may retry the same webhook multiple times)
- *
- * The body shape below is intentionally generic so it can be adapted to any
- * gateway. Replace the body parsing logic with your provider's spec.
- */
-interface WebhookBody {
-  externalRef?: string;
-  donationId?: string;
-  status?: string; // "PAID" | "PENDING" | "EXPIRED"
-  amountCents?: number;
-  signature?: string; // SHA-256 hex of the body, signed with your webhook secret
-}
+export const dynamic = "force-dynamic";
 
 export async function POST(req: Request) {
-  let body: WebhookBody;
+  let body: any;
   try {
-    body = (await req.json()) as WebhookBody;
+    body = await req.json();
   } catch {
     return NextResponse.json({ error: "Invalid JSON" }, { status: 400 });
   }
 
-  // ⚠️ Replace this with real signature verification in production.
-  // Example using a constant-time compare against HMAC-SHA256.
-  const expectedSecret = process.env.PIX_WEBHOOK_SECRET;
-  if (!expectedSecret) {
-    // Sandbox mode: accept all
-    console.warn("[webhook] PIX_WEBHOOK_SECRET not set — accepting all (sandbox only)");
-  } else if (body.signature !== expectedSecret) {
-    return NextResponse.json({ error: "Invalid signature" }, { status: 401 });
+  console.log("[koalapay-webhook] Recebido:", JSON.stringify(body));
+
+  // KoalaPay usa PascalCase. Aceita os 2 formatos por segurança.
+  const transactionId =
+    body.Id || body.id || body.transactionId || body.transaction_id;
+  const status = body.Status || body.status || "";
+
+  if (!transactionId) {
+    console.warn("[koalapay-webhook] Webhook sem Id da transação");
+    return NextResponse.json(
+      { error: "Missing transaction Id" },
+      { status: 400 }
+    );
   }
 
-  const donationId = body.donationId;
-  if (!donationId) return NextResponse.json({ error: "Missing donationId" }, { status: 400 });
-
-  // Trust only confirmed PAID status from the gateway
-  if (body.status !== "PAID") {
-    return NextResponse.json({ ok: true, status: body.status });
+  // Só confirma se realmente foi PAGO
+  if (status !== "PAID") {
+    console.log(`[koalapay-webhook] Status "${status}" — ignorando (só PAID confirma)`);
+    return NextResponse.json({ ok: true, status });
   }
 
+  // 1) Tenta pegar donationId direto do body
+  let donationId: string | undefined = body.donationId;
+
+  // 2) Se não veio, consulta a API do KoalaPay para ler o metadata
+  if (!donationId) {
+    try {
+      donationId = await fetchDonationIdFromKoala(transactionId);
+    } catch (err) {
+      console.error("[koalapay-webhook] Erro ao consultar KoalaPay:", err);
+      return NextResponse.json(
+        { error: "Erro ao consultar transação no KoalaPay" },
+        { status: 500 }
+      );
+    }
+  }
+
+  if (!donationId) {
+    console.error(`[koalapay-webhook] donationId não encontrado para transação ${transactionId}`);
+    return NextResponse.json(
+      { error: "donationId não encontrado no metadata da transação" },
+      { status: 422 }
+    );
+  }
+
+  // 3) Confirma a doação (atualiza barra de progresso, contagem, etc.)
   try {
     await confirmDonation(donationId);
-    return NextResponse.json({ ok: true, status: "PAID" });
+    console.log(`[koalapay-webhook] Doação ${donationId} confirmada com sucesso`);
+    return NextResponse.json({ ok: true, status: "PAID", donationId });
   } catch (err) {
     const msg = err instanceof Error ? err.message : "Webhook error";
+    console.error("[koalapay-webhook] Erro ao confirmar doação:", msg);
     return NextResponse.json({ error: msg }, { status: 500 });
   }
+}
+
+async function fetchDonationIdFromKoala(
+  transactionId: string
+): Promise<string | undefined> {
+  const PUBLIC_KEY = process.env.KOALAPAY_PUBLIC_KEY;
+  const SECRET_KEY = process.env.KOALAPAY_SECRET_KEY;
+
+  if (!PUBLIC_KEY || !SECRET_KEY) {
+    throw new Error(
+      "Credenciais KOALAPAY_PUBLIC_KEY / KOALAPAY_SECRET_KEY não configuradas"
+    );
+  }
+
+  const auth = Buffer.from(`${PUBLIC_KEY}:${SECRET_KEY}`).toString("base64");
+
+  const res = await fetch(
+    `https://app.koalapag.com/api/v1/payment-transaction/info/${transactionId}`,
+    {
+      method: "GET",
+      headers: {
+        accept: "application/json",
+        authorization: `Basic ${auth}`,
+      },
+    }
+  );
+
+  if (!res.ok) {
+    const text = await res.text();
+    throw new Error(`KoalaPay info retornou HTTP ${res.status}: ${text}`);
+  }
+
+  const json = await res.json();
+  const data = json.data || json;
+
+  let metadata = data.metadata;
+  if (typeof metadata === "string") {
+    try {
+      metadata = JSON.parse(metadata);
+    } catch {
+      metadata = {};
+    }
+  }
+
+  return (
+    metadata?.donationId ||
+    metadata?.donation_id ||
+    metadata?.externalRef ||
+    undefined
+  );
+}
+
+export async function GET() {
+  return NextResponse.json(
+    { error: "Método não permitido. Use POST." },
+    { status: 405 }
+  );
 }
